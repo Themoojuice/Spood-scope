@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porius finder</title>
+<style>
+/* Plan
+   Reader: one naturalist reviewing 30–100 iNaturalist records quickly, on a laptop or phone.
+   Character: a working tool; settings first, then a fast photo-review queue.
+   Colour: neutral paper and ink; green, amber and grey only for the three review marks.
+   Type: system sans throughout, tabular numbers for counts and dates.
+   Layout: settings panel, count table, then cards with big photos; one card per row on phones.
+   Motion: none beyond scrolling to the next card after a mark. */
+:root{--bg:#f7f7f4;--card:#fff;--ink:#1c1c22;--ink2:#5b5f5a;--rule:#dcdfd6;--acc:#b4421b;--yes:#2f7d3b;--maybe:#b07a00;--no:#8a8f88;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#131513;--card:#1c1f1c;--ink:#e7e9e3;--ink2:#a8aea6;--rule:#333832;--acc:#f0895c;--yes:#6cc27a;--maybe:#e2b23c;--no:#8d938b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:17px;margin:22px 0 8px}
+p{margin:0 0 .7em}
+a{color:var(--acc)}
+.muted{color:var(--ink2)}
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px 16px;margin:14px 0}
+fieldset{border:0;padding:0;margin:0 0 12px}
+legend{font-weight:600;margin-bottom:6px}
+.box{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.box label{font-size:13px;color:var(--ink2)}
+input[type=number]{width:100%;padding:6px 8px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:inherit;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 11px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.tier{display:grid;grid-template-columns:22px 1fr auto;gap:2px 8px;align-items:start;padding:7px 0;border-top:1px solid var(--rule)}
+.tier:first-of-type{border-top:0}
+.tier input{margin-top:4px}
+.tier b{font-weight:600}
+.tier .n{font-weight:600;min-width:64px;text-align:right}
+.tier .d{grid-column:2/4;font-size:13px;color:var(--ink2)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#log{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink2);max-height:140px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+.summary{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border-radius:999px;padding:4px 11px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;gap:14px;margin-top:14px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);outline:none;scroll-margin-top:120px}
+.card.cur{box-shadow:0 0 0 2px var(--acc)}
+.card[data-mark=yes]{border-color:var(--yes)}
+.card[data-mark=maybe]{border-color:var(--maybe)}
+.card[data-mark=no]{opacity:.55}
+.ph{background:#000;display:flex;flex-direction:column}
+.ph .main{display:block;width:100%;height:380px;object-fit:contain;background:#000;cursor:zoom-in}
+.thumbs{display:flex;gap:4px;padding:4px;overflow-x:auto;background:#111}
+.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:3px;cursor:pointer;opacity:.75;flex:none}
+.thumbs img.on{opacity:1;outline:2px solid #fff}
+.info{padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.info .tx{font-size:16px;font-weight:600}
+.info .meta{font-size:13px;color:var(--ink2)}
+.badges{display:flex;flex-wrap:wrap;gap:4px}
+.badge{font-size:11.5px;border:1px solid var(--rule);border-radius:4px;padding:1px 6px;color:var(--ink2)}
+.ids{font-size:13px;margin:0;padding-left:16px}
+.marks{display:flex;gap:6px;margin-top:auto;padding-top:6px}
+.marks button{flex:1}
+.marks .y.on{background:var(--yes);border-color:var(--yes);color:#fff}
+.marks .m.on{background:var(--maybe);border-color:var(--maybe);color:#fff}
+.marks .x.on{background:var(--no);border-color:var(--no);color:#fff}
+.keys{font-size:12px;color:var(--ink2)}
+dialog{border:0;padding:0;background:#000;max-width:98vw;max-height:98vh}
+dialog::backdrop{background:rgba(0,0,0,.88)}
+dialog img{display:block;max-width:98vw;max-height:92vh;margin:auto}
+dialog p{color:#ccc;margin:0;padding:6px 10px;font-size:13px}
+dialog button{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;border-color:#555}
+@media (max-width:760px){
+  .card{grid-template-columns:1fr}
+  .ph .main{height:300px}
+  .box{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Porius finder</h1>
+<p class="muted">Searches iNaturalist for jumping-spider observations that might be <i>Porius</i> filed under another name, then lines up the photos for review. Runs entirely in this page; nothing is sent anywhere except read-only requests to the public iNaturalist API.</p>
+
+<div class="panel">
+<fieldset>
+<legend>Where to search (box in decimal degrees)</legend>
+<div class="box">
+<div><label for="swlat">South edge (lat)</label><input type="number" id="swlat" step="0.1"></div>
+<div><label for="nelat">North edge (lat)</label><input type="number" id="nelat" step="0.1"></div>
+<div><label for="swlng">West edge (long)</label><input type="number" id="swlng" step="0.1"></div>
+<div><label for="nelng">East edge (long)</label><input type="number" id="nelng" step="0.1"></div>
+</div>
+<div class="presets">
+<button type="button" data-box="-19.5,-9,140.5,146.6">Northern Queensland and Torres Strait (default)</button>
+<button type="button" data-box="-19.5,-14.5,144.5,146.6">Wet Tropics only</button>
+<button type="button" data-box="-16.5,-9,140.5,145.6">Cape York only</button>
+<button type="button" data-box="-44,-9,112,154">All Australia</button>
+</div>
+<p class="muted" style="margin:8px 0 0;font-size:13px">“Box” searches below use this area. Searches marked “anywhere” ignore it.</p>
+</fieldset>
+
+<fieldset>
+<legend>What to look for</legend>
+<div id="tiers"></div>
+</fieldset>
+
+<div class="row">
+<label for="cap">Most records I'm willing to review</label>
+<input type="number" id="cap" min="5" max="1000" step="5" style="width:90px">
+<button type="button" class="primary" id="btnCount">1. Count</button>
+<button type="button" id="btnLoad" disabled>2. Load photos</button>
+</div>
+<div id="countNote" class="muted" style="margin-top:8px"></div>
+<div id="log"></div>
+</div>
+
+<section id="results" hidden>
+<div class="summary">
+<b id="sumText"></b>
+<button type="button" class="chip on" data-f="all">All</button>
+<button type="button" class="chip" data-f="todo">Not yet reviewed</button>
+<button type="button" class="chip" data-f="yes">Porius</button>
+<button type="button" class="chip" data-f="maybe">Maybe</button>
+<button type="button" class="chip" data-f="no">No</button>
+<button type="button" class="chip" data-f="known">Already Porius</button>
+<span style="flex:1"></span>
+<button type="button" id="btnCopy">Copy Porius + maybe list</button>
+<button type="button" id="btnCsv">Download CSV</button>
+</div>
+<p class="keys">Keys: <b>J</b>/<b>K</b> next/previous card · <b>P</b> Porius · <b>M</b> maybe · <b>N</b> no · <b>U</b> clear · <b>←</b>/<b>→</b> previous/next photo · <b>Enter</b> enlarge. Marks are saved in this browser.</p>
+<div class="cards" id="cards"></div>
+</section>
+</main>
+
+<dialog id="lb"><button type="button" id="lbx">Close</button><img id="lbi" alt=""><p id="lbc"></p></dialog>
+
+<script>
+(function () {
+'use strict';
+var API = new URLSearchParams(location.search).get('api') || 'https://api.inaturalist.org/v1';
+var GAP_MS = API.indexOf('inaturalist.org') >= 0 ? 1100 : 0; // be polite: about one request a second
+
+// Known Porius sites, used only to sort candidates by distance. Approximate.
+var KNOWN = [
+  { name: 'Mission River', lat: -12.673, lng: 141.895 },
+  { name: 'Eliot Falls', lat: -11.395, lng: 142.407 },
+  { name: 'Weipa (2025 records)', lat: -12.64, lng: 141.87 },
+  { name: 'Julatten', lat: -16.61, lng: 145.34 }
+];
+
+// Taxa resolved by name at run time, so no iNaturalist ID numbers are hard-coded.
+var NEED = [
+  { key: 'TARA', name: 'Tara', rank: 'genus' },
+  { key: 'SIMAETHULA', name: 'Simaethula', rank: 'genus' },
+  { key: 'PORIUS', name: 'Porius', rank: 'genus' },
+  { key: 'VICIRIINI', name: 'Viciriini', rank: 'tribe' },
+  { key: 'SALTICIDAE', name: 'Salticidae', rank: 'family' }
+];
+
+// Each search ("tier"). box: uses the box above. known: counted separately as already-identified Porius.
+var TIERS = [
+  { id: 't_tara', on: true, box: true, w: 5, label: 'Identified as Tara by anyone (box)',
+    desc: 'Any observation where at least one current identification is Tara, whatever the community ID now says.',
+    params: function (T) { return { ident_taxon_id: T.TARA }; }, needs: ['TARA'] },
+  { id: 't_tara_ng', on: true, box: false, w: 5, label: 'Identified as Tara, New Guinea and islands (anywhere)',
+    desc: 'Tara is not known from New Guinea, so any “Tara” there is a misidentification of something.',
+    params: function (T) { return { ident_taxon_id: T.TARA, swlat: -11.7, nelat: 0.5, swlng: 130.5, nelng: 156.5 }; }, needs: ['TARA'] },
+  { id: 't_simaethula', on: true, box: true, w: 4, label: 'Identified as Simaethula by anyone (box)',
+    desc: 'The genus Yeoman compared with Porius.',
+    params: function (T) { return { ident_taxon_id: T.SIMAETHULA }; }, needs: ['SIMAETHULA'] },
+  { id: 't_vic', on: true, box: true, w: 3, label: 'Left at tribe Viciriini or subtribe Simaethina, no genus (box)',
+    desc: 'Someone recognised a simaethine-type spider but nobody named the genus.',
+    params: function (T) { return { taxon_id: T.VICIRIINI, hrank: 'tribe', lrank: 'subtribe' }; }, needs: ['VICIRIINI'] },
+  { id: 't_text', on: true, box: false, w: 5, label: 'Mentions “Porius” in the description (anywhere)',
+    desc: 'Observers who suspected Porius in their notes.',
+    params: function () { return { q: 'Porius', search_on: 'description' }; }, needs: [] },
+  { id: 't_known', on: true, box: false, w: 0, known: true, label: 'Already identified as Porius by anyone (anywhere)',
+    desc: 'Shown separately so you can see the known set; not counted against your limit.',
+    params: function (T) { return { ident_taxon_id: T.PORIUS }; }, needs: ['PORIUS'] },
+  { id: 't_fam', on: false, box: true, w: 1, label: 'Jumping spiders left at family or subfamily level, needing ID (box)',
+    desc: 'The big haystack. Probably hundreds to thousands in northern Queensland; leave off unless the box is small.',
+    params: function (T) { return { taxon_id: T.SALTICIDAE, hrank: 'family', lrank: 'subtribe', quality_grade: 'needs_id' }; }, needs: ['SALTICIDAE'] },
+  { id: 't_tara_au', on: false, box: false, w: 2, label: 'Identified as Tara, all Australia (anywhere)',
+    desc: 'Every Australian “Tara”, mostly from the south-east where Porius is unlikely.',
+    params: function (T) { return { ident_taxon_id: T.TARA, swlat: -44, nelat: -9, swlng: 112, nelng: 154 }; }, needs: ['TARA'] }
+];
+
+var $ = function (id) { return document.getElementById(id); };
+var store = {
+  get: function (k, d) { try { var v = localStorage.getItem('poriusFinder.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem('poriusFinder.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+var marks = store.get('marks', {});
+var settings = store.get('settings', null);
+var taxa = {};          // key -> id
+var counts = {};        // tier id -> total
+var idsByTier = {};     // tier id -> [ids]
+var obsTiers = {};      // obs id -> [tier ids]
+var records = [];       // loaded observations
+var filter = 'all';
+var cur = -1;
+
+function log(s) { var el = $('log'); el.textContent += s + '\n'; el.scrollTop = el.scrollHeight; }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+var lastCall = 0;
+async function get(path, params) {
+  var qs = new URLSearchParams();
+  Object.keys(params || {}).forEach(function (k) { if (params[k] !== undefined && params[k] !== null && params[k] !== '') qs.set(k, params[k]); });
+  var url = API + path + (qs.toString() ? '?' + qs.toString() : '');
+  var wait = lastCall + GAP_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  for (var attempt = 0; attempt < 3; attempt++) {
+    lastCall = Date.now();
+    var res;
+    try { res = await fetch(url, { headers: { Accept: 'application/json' } }); }
+    catch (e) { log('Network error: ' + e.message); if (attempt < 2) { await sleep(3000); continue; } throw e; }
+    if (res.status === 429 || res.status >= 500) { log('iNaturalist said ' + res.status + '; waiting and retrying'); await sleep(5000 * (attempt + 1)); continue; }
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
+    return res.json();
+  }
+  throw new Error('Gave up after retries: ' + url);
+}
+
+function boxParams() {
+  return { swlat: +$('swlat').value, nelat: +$('nelat').value, swlng: +$('swlng').value, nelng: +$('nelng').value };
+}
+function tierParams(t) {
+  var p = t.params(taxa);
+  if (t.box) Object.assign(p, boxParams());
+  p.photos = 'true';
+  return p;
+}
+
+function renderTiers() {
+  var wrap = $('tiers'); wrap.innerHTML = '';
+  TIERS.forEach(function (t) {
+    var on = settings && settings.tiers && t.id in settings.tiers ? settings.tiers[t.id] : t.on;
+    var div = document.createElement('div'); div.className = 'tier';
+    div.innerHTML = '<input type="checkbox" id="' + t.id + '"' + (on ? ' checked' : '') + '>' +
+      '<label for="' + t.id + '"><b>' + esc(t.label) + '</b></label><span class="n" id="n_' + t.id + '">–</span>' +
+      '<span class="d">' + esc(t.desc) + '</span>';
+    wrap.appendChild(div);
+  });
+}
+function setBox(s) { var v = s.split(',').map(Number); $('swlat').value = v[0]; $('nelat').value = v[1]; $('swlng').value = v[2]; $('nelng').value = v[3]; }
+function saveSettings() {
+  var s = { box: [$('swlat').value, $('nelat').value, $('swlng').value, $('nelng').value].join(','), cap: +$('cap').value, tiers: {} };
+  TIERS.forEach(function (t) { s.tiers[t.id] = $(t.id).checked; });
+  store.set('settings', s); settings = s;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+async function resolveTaxa(keys) {
+  for (var i = 0; i < NEED.length; i++) {
+    var n = NEED[i];
+    if (keys.indexOf(n.key) < 0 || taxa[n.key]) continue;
+    var r = await get('/taxa', { q: n.name, rank: n.rank, per_page: 30 });
+    var hit = (r.results || []).find(function (x) { return x.name === n.name && x.rank === n.rank && x.iconic_taxon_name === 'Arachnida'; });
+    if (hit) { taxa[n.key] = hit.id; log('Taxon ' + n.name + ' = ' + hit.id); }
+    else log('No arachnid taxon named ' + n.name + ' (' + n.rank + ') on iNaturalist; searches that need it are skipped');
+  }
+}
+
+async function doCount() {
+  saveSettings();
+  $('btnCount').disabled = true; $('btnLoad').disabled = true; $('countNote').textContent = '';
+  counts = {}; idsByTier = {}; obsTiers = {};
+  try {
+    var active = TIERS.filter(function (t) { return $(t.id).checked; });
+    var keys = []; active.forEach(function (t) { keys = keys.concat(t.needs); });
+    log('Looking up taxa…');
+    await resolveTaxa(keys);
+    for (var i = 0; i < active.length; i++) {
+      var t = active[i];
+      if (t.needs.some(function (k) { return !taxa[k]; })) { $('n_' + t.id).textContent = 'skipped'; continue; }
+      var p = tierParams(t); p.per_page = 0;
+      var r = await get('/observations', p);
+      counts[t.id] = r.total_results;
+      $('n_' + t.id).textContent = r.total_results.toLocaleString();
+      log(t.label + ': ' + r.total_results);
+    }
+    // collect IDs so overlapping searches are counted once
+    var unionSet = {}, knownSet = {};
+    for (var j = 0; j < active.length; j++) {
+      var tt = active[j]; var total = counts[tt.id];
+      if (!total) continue;
+      if (total > 2000) { log(tt.label + ': too many to list (' + total + '); narrow the box or untick it'); continue; }
+      var ids = [];
+      for (var page = 1; page <= Math.ceil(total / 200); page++) {
+        var pp = tierParams(tt); pp.only_id = 'true'; pp.per_page = 200; pp.page = page;
+        var rr = await get('/observations', pp);
+        (rr.results || []).forEach(function (o) { ids.push(o.id); });
+      }
+      idsByTier[tt.id] = ids;
+      ids.forEach(function (id) {
+        (obsTiers[id] = obsTiers[id] || []).push(tt.id);
+        if (tt.known) knownSet[id] = 1; else unionSet[id] = 1;
+      });
+    }
+    Object.keys(knownSet).forEach(function (id) { delete unionSet[id]; });
+    var nNew = Object.keys(unionSet).length, nKnown = Object.keys(knownSet).length;
+    var cap = +$('cap').value || 100;
+    var tooBig = active.some(function (t) { return counts[t.id] > 2000; });
+    $('countNote').innerHTML = '<b>' + nNew + '</b> different observations to review' +
+      (nKnown ? ', plus <b>' + nKnown + '</b> already identified as Porius' : '') +
+      (tooBig ? '. Some searches were too big to include.' : '.') +
+      (nNew > cap ? ' That is over your limit of ' + cap + ': untick something, shrink the box, or raise the limit.' : '');
+    $('btnLoad').disabled = !(nNew + nKnown) || nNew > cap;
+    log('Done counting.');
+  } catch (e) {
+    log('Error: ' + e.message);
+    $('countNote').textContent = 'Something went wrong; see the log above.';
+  }
+  $('btnCount').disabled = false;
+}
+
+async function doLoad() {
+  $('btnLoad').disabled = true; $('btnCount').disabled = true;
+  try {
+    var ids = Object.keys(obsTiers);
+    records = [];
+    for (var i = 0; i < ids.length; i += 200) {
+      var chunk = ids.slice(i, i + 200);
+      var r = await get('/observations', { id: chunk.join(','), per_page: 200 });
+      records = records.concat(r.results || []);
+      log('Loaded ' + records.length + ' of ' + ids.length);
+    }
+    records.forEach(function (o) {
+      o._tiers = obsTiers[o.id] || [];
+      o._known = o._tiers.indexOf('t_known') >= 0;
+      o._score = Math.max.apply(null, o._tiers.map(function (tid) { var t = TIERS.find(function (x) { return x.id === tid; }); return t ? t.w : 0; }));
+      var ll = latlng(o); o._near = ll ? nearest(ll) : null;
+    });
+    records.sort(function (a, b) {
+      if (a._known !== b._known) return a._known ? 1 : -1;
+      if (b._score !== a._score) return b._score - a._score;
+      var da = a._near ? a._near.km : 1e9, db = b._near ? b._near.km : 1e9;
+      return da - db;
+    });
+    $('results').hidden = false;
+    renderCards();
+  } catch (e) { log('Error: ' + e.message); }
+  $('btnCount').disabled = false; $('btnLoad').disabled = false;
+}
+
+function latlng(o) {
+  if (o.geojson && o.geojson.coordinates) return { lat: o.geojson.coordinates[1], lng: o.geojson.coordinates[0] };
+  if (o.location) { var p = o.location.split(','); return { lat: +p[0], lng: +p[1] }; }
+  return null;
+}
+function nearest(ll) {
+  var best = null;
+  KNOWN.forEach(function (k) {
+    var R = 6371, dLat = (k.lat - ll.lat) * Math.PI / 180, dLng = (k.lng - ll.lng) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(ll.lat * Math.PI / 180) * Math.cos(k.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    var km = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    if (!best || km < best.km) best = { name: k.name, km: km };
+  });
+  return best;
+}
+function size(url, s) { return String(url || '').replace(/\/(square|thumb|small|medium|large|original)\.(jpe?g|png|gif)/i, '/' + s + '.$2'); }
+function taxonName(t) { if (!t) return 'No identification'; return (t.preferred_common_name ? t.preferred_common_name + ' — ' : '') + t.name + (t.rank && t.rank !== 'species' ? ' (' + t.rank + ')' : ''); }
+
+function visible(o) {
+  var m = marks[o.id];
+  if (filter === 'all') return true;
+  if (filter === 'known') return o._known;
+  if (filter === 'todo') return !m && !o._known;
+  return m === filter;
+}
+function renderCards() {
+  var wrap = $('cards'); wrap.innerHTML = '';
+  records.forEach(function (o, idx) {
+    if (!visible(o)) return;
+    var photos = (o.photos || []).map(function (p) { return p.url; });
+    var card = document.createElement('article');
+    card.className = 'card'; card.tabIndex = 0; card.dataset.idx = idx; card.dataset.mark = marks[o.id] || '';
+    var idsList = (o.identifications || []).filter(function (i) { return i.current !== false; })
+      .map(function (i) { return '<li>' + esc(i.taxon ? i.taxon.name : '?') + ' <span class="muted">· ' + esc(i.user ? i.user.login : '') + '</span></li>'; }).join('');
+    var tierNames = o._tiers.map(function (tid) { var t = TIERS.find(function (x) { return x.id === tid; }); return t ? '<span class="badge">' + esc(t.label.replace(/ \((box|anywhere)\)$/, '')) + '</span>' : ''; }).join('');
+    card.innerHTML =
+      '<div class="ph">' + (photos.length ? '<img class="main" src="' + esc(size(photos[0], 'medium')) + '" alt="Photo 1 of observation ' + o.id + '" loading="lazy">' : '<p class="muted" style="padding:20px">No photo</p>') +
+      (photos.length > 1 ? '<div class="thumbs">' + photos.map(function (u, k) { return '<img src="' + esc(size(u, 'square')) + '" data-k="' + k + '" class="' + (k ? '' : 'on') + '" alt="Photo ' + (k + 1) + '">'; }).join('') + '</div>' : '') + '</div>' +
+      '<div class="info">' +
+      '<div class="tx">' + esc(taxonName(o.taxon)) + (o._known ? ' <span class="badge">already Porius</span>' : '') + '</div>' +
+      '<div class="meta">' + esc(o.observed_on || o.time_observed_at || '') + ' · ' + esc(o.place_guess || 'no place name') +
+      (o._near ? ' · ' + Math.round(o._near.km) + ' km from ' + esc(o._near.name) : '') + (o.obscured ? ' · location obscured' : '') + '</div>' +
+      '<div class="meta">by ' + esc(o.user ? o.user.login : '?') + ' · ' + esc((o.quality_grade || '').replace('_', ' ')) + ' · ' + photos.length + ' photo' + (photos.length === 1 ? '' : 's') +
+      ' · <a href="https://www.inaturalist.org/observations/' + o.id + '" target="_blank" rel="noopener">open on iNaturalist</a></div>' +
+      '<div class="badges">' + tierNames + '</div>' +
+      (idsList ? '<ul class="ids">' + idsList + '</ul>' : '') +
+      '<div class="marks"><button type="button" class="y' + (marks[o.id] === 'yes' ? ' on' : '') + '" data-m="yes">Porius (P)</button>' +
+      '<button type="button" class="m' + (marks[o.id] === 'maybe' ? ' on' : '') + '" data-m="maybe">Maybe (M)</button>' +
+      '<button type="button" class="x' + (marks[o.id] === 'no' ? ' on' : '') + '" data-m="no">No (N)</button></div>' +
+      '</div>';
+    card._photos = photos; card._k = 0; card._o = o;
+    wrap.appendChild(card);
+  });
+  updateSummary();
+}
+function updateSummary() {
+  var n = records.filter(function (o) { return !o._known; });
+  var done = n.filter(function (o) { return marks[o.id]; }).length;
+  var yes = n.filter(function (o) { return marks[o.id] === 'yes'; }).length;
+  var maybe = n.filter(function (o) { return marks[o.id] === 'maybe'; }).length;
+  $('sumText').textContent = done + ' of ' + n.length + ' reviewed · ' + yes + ' Porius · ' + maybe + ' maybe';
+}
+function setMark(card, m) {
+  var o = card._o;
+  if (!m || marks[o.id] === m) delete marks[o.id]; else marks[o.id] = m;
+  store.set('marks', marks);
+  card.dataset.mark = marks[o.id] || '';
+  card.querySelectorAll('.marks button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === marks[o.id]); });
+  updateSummary();
+}
+function showPhoto(card, k) {
+  if (!card._photos.length) return;
+  card._k = (k + card._photos.length) % card._photos.length;
+  var main = card.querySelector('.main'); main.src = size(card._photos[card._k], 'medium');
+  main.alt = 'Photo ' + (card._k + 1) + ' of observation ' + card._o.id;
+  card.querySelectorAll('.thumbs img').forEach(function (t) { t.classList.toggle('on', +t.dataset.k === card._k); });
+}
+function enlarge(card) {
+  if (!card._photos.length) return;
+  $('lbi').src = size(card._photos[card._k], 'large');
+  $('lbc').textContent = taxonName(card._o.taxon) + ' · observation ' + card._o.id + ' · photo ' + (card._k + 1) + ' of ' + card._photos.length;
+  if ($('lb').showModal) $('lb').showModal();
+}
+function cards() { return Array.prototype.slice.call(document.querySelectorAll('.card')); }
+function focusCard(i) {
+  var cs = cards(); if (!cs.length) return;
+  cur = Math.max(0, Math.min(cs.length - 1, i));
+  cs.forEach(function (c, j) { c.classList.toggle('cur', j === cur); });
+  cs[cur].focus({ preventScroll: true }); cs[cur].scrollIntoView({ block: 'start', behavior: 'auto' });
+}
+
+function exportRows() {
+  return records.filter(function (o) { return marks[o.id] === 'yes' || marks[o.id] === 'maybe'; }).map(function (o) {
+    var ll = latlng(o);
+    return { mark: marks[o.id], id: o.id, url: 'https://www.inaturalist.org/observations/' + o.id, taxon: o.taxon ? o.taxon.name : '', date: o.observed_on || '',
+      place: o.place_guess || '', lat: ll ? ll.lat : '', lng: ll ? ll.lng : '', observer: o.user ? o.user.login : '' };
+  });
+}
+
+// events
+document.querySelectorAll('[data-box]').forEach(function (b) { b.addEventListener('click', function () { setBox(b.dataset.box); saveSettings(); }); });
+$('btnCount').addEventListener('click', doCount);
+$('btnLoad').addEventListener('click', doLoad);
+document.querySelectorAll('[data-f]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    filter = b.dataset.f;
+    document.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    cur = -1; renderCards();
+  });
+});
+$('cards').addEventListener('click', function (e) {
+  var card = e.target.closest('.card'); if (!card) return;
+  cur = cards().indexOf(card); cards().forEach(function (c) { c.classList.toggle('cur', c === card); });
+  if (e.target.dataset.m) setMark(card, e.target.dataset.m);
+  else if (e.target.dataset.k !== undefined) showPhoto(card, +e.target.dataset.k);
+  else if (e.target.classList.contains('main')) enlarge(card);
+});
+document.addEventListener('keydown', function (e) {
+  if ($('lb').open) { if (e.key === 'Escape') $('lb').close(); return; }
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  var cs = cards(); if (!cs.length) return;
+  var card = cs[cur];
+  var k = e.key.toLowerCase();
+  if (k === 'j') { focusCard(cur + 1); e.preventDefault(); }
+  else if (k === 'k') { focusCard(cur - 1); e.preventDefault(); }
+  else if (!card) return;
+  else if (k === 'p' || k === 'm' || k === 'n') { setMark(card, { p: 'yes', m: 'maybe', n: 'no' }[k]); if (filter === 'all' || filter === 'todo') focusCard(cur + 1); }
+  else if (k === 'u') setMark(card, null);
+  else if (e.key === 'ArrowRight') { showPhoto(card, card._k + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { showPhoto(card, card._k - 1); e.preventDefault(); }
+  else if (e.key === 'Enter') enlarge(card);
+});
+$('lbx').addEventListener('click', function () { $('lb').close(); });
+$('lb').addEventListener('click', function (e) { if (e.target === $('lb')) $('lb').close(); });
+$('btnCopy').addEventListener('click', function () {
+  var txt = exportRows().map(function (r) { return r.mark.toUpperCase() + '\t' + r.url + '\t' + r.taxon + '\t' + r.date + '\t' + r.place + '\t' + r.observer; }).join('\n');
+  if (!txt) { alertNote('Nothing marked Porius or maybe yet.'); return; }
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { alertNote('Copied ' + txt.split('\n').length + ' rows.'); },
+    function () { prompt('Copy this:', txt); });
+});
+$('btnCsv').addEventListener('click', function () {
+  var rows = exportRows(); if (!rows.length) { alertNote('Nothing marked Porius or maybe yet.'); return; }
+  var head = Object.keys(rows[0]);
+  var csv = [head.join(',')].concat(rows.map(function (r) { return head.map(function (h) { return '"' + String(r[h]).replace(/"/g, '""') + '"'; }).join(','); })).join('\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'porius_candidates.csv'; a.click();
+});
+function alertNote(s) { $('countNote').textContent = s; $('sumText').textContent = s; setTimeout(updateSummary, 2500); }
+
+// start
+setBox(settings && settings.box ? settings.box : '-19.5,-9,140.5,146.6');
+$('cap').value = settings && settings.cap ? settings.cap : 100;
+renderTiers();
+TIERS.forEach(function (t) { $(t.id).addEventListener('change', saveSettings); });
+['swlat', 'nelat', 'swlng', 'nelng', 'cap'].forEach(function (id) { $(id).addEventListener('change', saveSettings); });
+})();
+</script>
+</body>
+</html>

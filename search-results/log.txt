@@ -1,0 +1,29 @@
+taxon Salticidae family = 48139
+taxon Tara genus = 420621 (active)
+taxon Simaethula genus = 353531 (active)
+taxon Simaetha genus = 368389 (active)
+taxon Porius genus = 420549 (active)
+taxon Viciriini tribe = 712063 (active)
+place Queensland = 7308 Queensland, AU
+place Northern Territory = 9994 Northern Territory, AU
+place Australia = 6744 Australia
+Queensland north of 25.9°S (Rainbow Beach northwards) | Identified as Tara by anyone: 9 with photos, 9 in all
+Northern Territory | Identified as Tara by anyone: 0 with photos, 0 in all
+Queensland north of 25.9°S (Rainbow Beach northwards) | Identified as Simaethula by anyone: 144 with photos, 144 in all
+Northern Territory | Identified as Simaethula by anyone: 3 with photos, 3 in all
+Queensland north of 25.9°S (Rainbow Beach northwards) | Simaetha, community ID left at genus: 274 with photos, 274 in all
+Northern Territory | Simaetha, community ID left at genus: 25 with photos, 25 in all
+Queensland north of 25.9°S (Rainbow Beach northwards) | Left at tribe Viciriini or subtribe Simaethina: 119 with photos, 119 in all
+Northern Territory | Left at tribe Viciriini or subtribe Simaethina: 15 with photos, 15 in all
+Queensland north of 25.9°S (Rainbow Beach northwards) | Simaetha, all including species (count only): 328 with photos, 328 in all
+Northern Territory | Simaetha, all including species (count only): 28 with photos, 28 in all
+Queensland north of 25.9°S (Rainbow Beach northwards) | Jumping spiders left at family to subtribe, needs ID (count only): 2950 with photos, 2950 in all
+Northern Territory | Jumping spiders left at family to subtribe, needs ID (count only): 257 with photos, 257 in all
+anywhere | Identified as Tara, New Guinea and islands: 0 with photos, 0 in all
+anywhere | Mentions "Porius" in the description: 1 with photos, 1 in all
+anywhere | Already identified as Porius by anyone: 7 with photos, 7 in all
+anywhere | Identified as Tara by anyone, all Australia: 192 with photos, 193 in all
+details 200 of 774
+details 400 of 774
+details 600 of 774
+details 774 of 774

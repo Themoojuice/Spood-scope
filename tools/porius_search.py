@@ -53,12 +53,22 @@ def fetch_bytes(url):
 
 def resolve():
     ids = {}
+    # The family first, then every other name is looked up inside Salticidae, so plants
+    # or insects with the same name cannot crowd the results.
+    r = get('/taxa', {'q': 'Salticidae', 'rank': 'family', 'per_page': 30})
+    fam = next((x for x in r.get('results', []) if x.get('name') == 'Salticidae' and x.get('iconic_taxon_name') == 'Arachnida'), None)
+    ids['SALTICIDAE'] = fam['id'] if fam else None
+    log('taxon Salticidae family =', ids['SALTICIDAE'])
     for key, name, rank in TAXA_NEEDED:
-        r = get('/taxa', {'q': name, 'rank': rank, 'per_page': 30})
-        hit = next((x for x in r.get('results', []) if x.get('name') == name and x.get('rank') == rank
-                    and x.get('iconic_taxon_name') == 'Arachnida'), None)
+        if key == 'SALTICIDAE': continue
+        r = get('/taxa', {'q': name, 'rank': rank, 'taxon_id': ids['SALTICIDAE'], 'is_active': 'any', 'per_page': 50})
+        res = r.get('results', [])
+        exact = [x for x in res if x.get('name') == name and x.get('rank') == rank and x.get('iconic_taxon_name', 'Arachnida') == 'Arachnida']
+        hit = next((x for x in exact if x.get('is_active', True)), None) or (exact[0] if exact else None)
         ids[key] = hit['id'] if hit else None
-        log('taxon', name, rank, '=', ids[key])
+        log('taxon', name, rank, '=', ids[key], '' if not hit else ('(active)' if hit.get('is_active', True) else '(INACTIVE on iNaturalist)'))
+        if not hit:
+            log('  candidates:', '; '.join(f"{x.get('name')} {x.get('rank')} {x.get('id')} active={x.get('is_active')}" for x in res[:15]) or 'none')
     for key, name, lvl in PLACES_NEEDED:
         r = get('/places/autocomplete', {'q': name, 'per_page': 20})
         res = r.get('results', [])

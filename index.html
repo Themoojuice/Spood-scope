@@ -318,13 +318,21 @@ function saveSettings() {
 }
 
 async function resolveTaxa(keys) {
+  // Salticidae first; every other name is then looked up inside Salticidae so same-named plants or insects cannot crowd it out.
+  if (!taxa.SALTICIDAE) {
+    var f = await get('/taxa', { q: 'Salticidae', rank: 'family', per_page: 30 });
+    var fam = (f.results || []).find(function (x) { return x.name === 'Salticidae' && x.iconic_taxon_name === 'Arachnida'; });
+    if (fam) { taxa.SALTICIDAE = fam.id; log('Taxon Salticidae = ' + fam.id); }
+    else { log('Could not find Salticidae on iNaturalist'); return; }
+  }
   for (var i = 0; i < NEED.length; i++) {
     var n = NEED[i];
     if (keys.indexOf(n.key) < 0 || taxa[n.key]) continue;
-    var r = await get('/taxa', { q: n.name, rank: n.rank, per_page: 30 });
-    var hit = (r.results || []).find(function (x) { return x.name === n.name && x.rank === n.rank && x.iconic_taxon_name === 'Arachnida'; });
-    if (hit) { taxa[n.key] = hit.id; log('Taxon ' + n.name + ' = ' + hit.id); }
-    else log('No arachnid taxon named ' + n.name + ' (' + n.rank + ') on iNaturalist; searches that need it are skipped');
+    var r = await get('/taxa', { q: n.name, rank: n.rank, taxon_id: taxa.SALTICIDAE, is_active: 'any', per_page: 50 });
+    var exact = (r.results || []).filter(function (x) { return x.name === n.name && x.rank === n.rank && (!x.iconic_taxon_name || x.iconic_taxon_name === 'Arachnida'); });
+    var hit = exact.find(function (x) { return x.is_active !== false; }) || exact[0];
+    if (hit) { taxa[n.key] = hit.id; log('Taxon ' + n.name + ' = ' + hit.id + (hit.is_active === false ? ' (inactive on iNaturalist)' : '')); }
+    else log('No jumping-spider taxon named ' + n.name + ' (' + n.rank + ') on iNaturalist; searches that need it are skipped');
   }
 }
 async function resolvePlace(name) {

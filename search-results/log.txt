@@ -1,0 +1,17 @@
+taxon Tara genus = None
+taxon Simaethula genus = 353531
+taxon Simaetha genus = 368389
+taxon Porius genus = 420549
+taxon Viciriini tribe = 712063
+taxon Salticidae family = 48139
+place Queensland = 7308 Queensland, AU
+place Northern Territory = 9994 Northern Territory, AU
+place Australia = 6744 Australia
+FAILED: SystemExit('Could not resolve a required taxon or place; see log')
+Traceback (most recent call last):
+  File "/home/runner/work/Spood-scope/Spood-scope/tools/porius_search.py", line 240, in <module>
+    main()
+  File "/home/runner/work/Spood-scope/Spood-scope/tools/porius_search.py", line 166, in main
+    raise SystemExit('Could not resolve a required taxon or place; see log')
+SystemExit: Could not resolve a required taxon or place; see log
+
